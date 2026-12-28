@@ -184,6 +184,38 @@ Each calculator defines its configuration schema, which can be obtained via
 `$shippingMethod->getConfigurationSchema()`. This is used to validate the configuration and to
 render the configuration form in the admin panel.
 
+#### Free Shipping Thresholds And Taxes
+
+The `free_threshold` and `discounted_threshold` values are compared to the total of the cart items. If your prices are net,
+and the taxes are added on top of them, then this total **includes the taxes** by default.
+
+As an example, with a free shipping threshold of 50, a product with a net price of 48.22 ships for free, because its price is
+57.38 with 19% VAT.
+
+To compare the thresholds to the net total, enable the `shipping_thresholds_exclude_taxes` option:
+
+```php
+// config/vanilo.php
+return [
+    // ...
+    'foundation' => [
+        'shipping_thresholds_exclude_taxes' => true, // false by default
+    ],
+];
+```
+
+| Setting           | Compared to the threshold of 50 | Shipping     |
+|:------------------|:--------------------------------|:-------------|
+| `false` (default) | 57.38                           | Free         |
+| `true`            | 48.22                           | Gets charged |
+
+The option applies to all the built-in calculators that have a threshold. It makes no difference if the taxes are already
+included in your prices.
+
+> Shipping fee [adjustments](adjustments.md) store the setting they were created with. Carts pick up the changed option when
+> their shipping fee gets calculated the next time, but the adjustments of existing orders keep the original setting, even if
+> you recalculate them.
+
 #### Custom Calculators
 
 If the built-in calculators don't fit your needs, you can write your own by implementing the

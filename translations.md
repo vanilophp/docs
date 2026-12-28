@@ -22,6 +22,27 @@ Translation::createForModel($product, 'fr', [
 ]);
 ```
 
+### Unpublished Translations
+
+Translations are published by default. To create an unpublished one, e.g. a draft, pass the `is_published` attribute:
+
+```php
+$translation = Translation::createForModel($product, 'de', [
+    'name' => 'Etwas',
+    'slug' => 'etwas',
+    'is_published' => false,
+]);
+
+$translation->is_published;
+// false
+
+// Publish it later:
+$translation->update(['is_published' => true]);
+```
+
+> Vanilo **doesn't filter out unpublished translations**: the `findByModel()` and `findBySlug()` methods, and the `_mt()` helper
+> return them as well. Check the `is_published` field in your application before displaying a translation.
+
 ## Using Translations
 
 ```php

@@ -77,7 +77,7 @@ return [
 This engine will use the rules based on tax categories, tax zones, buyables and tax rates to calculate taxes.
 
 By default, the simple driver uses the billing address for looking up the tax zone. To use the shipping address instead,
-set the `vanilo.taxes.engine.simple.use_shipping_address` config value to **true**.
+set the `vanilo.taxes.engine.use_shipping_address` config value to **true**.
 
 ### Custom Tax Engine
 
@@ -139,3 +139,99 @@ As an example, the Canadian Sales Tax Calculator needs to receive 3 values, the 
 be able to calculate. The simple calculator requires a rate.
 
 Therefore, each calculator has to define its own configuration schema.
+
+The following calculators are shipped with Vanilo:
+
+| ID          | Description                                                                | Configuration               |
+|:------------|:---------------------------------------------------------------------------|:----------------------------|
+| `none`      | Doesn't calculate any tax                                                  | -                           |
+| `default`   | Calculates the tax based on the rate. The tax can be included in the price | `rate`, `title`, `included` |
+| `deductive` | **Deprecated**, will be removed in Vanilo 7                                | `rate`, `title`, `included` |
+
+### Deducting Taxes From Gross Prices
+
+If your prices include the tax, but a given sale is tax-free (e.g. exports or intra-community B2B sales), then the tax needs to
+be deducted from the price. Use the [`EmbeddedTaxDeduction`](adjustments.md#deducting-embedded-taxes) adjuster for this purpose.
+
+There is no built-in calculator for this adjuster, therefore you need to create one in your application:
+
+```php
+namespace App\Taxes;
+
+use Nette\Schema\Expect;
+use Nette\Schema\Schema;
+use Vanilo\Adjustments\Adjusters\EmbeddedTaxDeduction;
+use Vanilo\Adjustments\Contracts\Adjustable;
+use Vanilo\Contracts\DetailedAmount;
+use Vanilo\Support\Dto\DetailedAmount as DetailedAmountDto;
+use Vanilo\Taxes\Contracts\TaxCalculator;
+
+class EmbeddedTaxDeductionCalculator implements TaxCalculator
+{
+    public static function getName(): string
+    {
+        return __('Embedded tax deduction');
+    }
+
+    public function getAdjuster(?array $configuration = null): EmbeddedTaxDeduction
+    {
+        $rate = floatval($configuration['rate'] ?? 0);
+        $adjuster = new EmbeddedTaxDeduction($rate);
+        $adjuster->setTitle($configuration['title'] ?? "Tax deduction $rate%");
+
+        return $adjuster;
+    }
+
+    public function calculate(Adjustable $subject, ?array $configuration = null): DetailedAmount
+    {
+        $adjuster = $this->getAdjuster($configuration);
+
+        return DetailedAmountDto::fromArray([[
+            'title' => $adjuster->getTitle(),
+            'amount' => $adjuster->createAdjustment($subject)->getAmount(),
+        ]]);
+    }
+
+    public function getSchema(): Schema
+    {
+        return Expect::structure([
+            'rate' => Expect::float()->required(),
+            'title' => Expect::string()->nullable(),
+        ]);
+    }
+
+    public function getSchemaSample(?array $mergeWith = null): array
+    {
+        return ['rate' => 19, 'title' => 'Tax deduction'];
+    }
+}
+```
+
+Register the calculator in your application's service provider:
+
+```php
+use App\Taxes\EmbeddedTaxDeductionCalculator;
+use Vanilo\Taxes\TaxCalculators;
+
+public function boot()
+{
+    TaxCalculators::add('embedded_tax_deduction', EmbeddedTaxDeductionCalculator::class);
+}
+```
+
+Then set `embedded_tax_deduction` as the calculator of the tax rates that belong to the zones with tax-free sales.
+
+> The `rate` in the configuration must be the rate that **your prices include**, and not the rate of the destination country.
+
+#### The Deprecated Deductive Calculator
+
+The `deductive` calculator and its underlying `SimpleTaxDeduction` adjuster are deprecated, because they don't deduct the
+correct amount from gross prices. With a gross price of 119 and a 19% rate, the results are:
+
+| Adjuster                           | Adjustment | Total  |
+|:-----------------------------------|:-----------|:-------|
+| `EmbeddedTaxDeduction`             | -19        | 100    |
+| `SimpleTaxDeduction`               | -22.61     | 96.39  |
+| `SimpleTaxDeduction` as _included_ | -19        | 119    |
+
+If any of your tax rates use the `deductive` calculator, replace it with a calculator like the one above.

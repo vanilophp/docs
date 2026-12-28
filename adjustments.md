@@ -81,11 +81,11 @@ the adjustment amount will be the value of the configured `amount`.
 ```php
 $order = Order::create(['items_total' => 10.99]);
 
-$shippingFee = new SimpleShippingFee($value = 6.99, $freeThreshold = 30);
+$shippingFee = new SimpleShippingFee($amount = 6.99, $freeThreshold = 30);
 $order->adjustments()->create($shippingFee);
 
 $order->adjustments()->first()->getData();
-// [ 'value' => 6.99, 'freeThreshold' => 30 ]
+// [ 'amount' => 6.99, 'freeThreshold' => 30, 'thresholdExcludesTaxes' => false ]
 
 $order->adjustments()->total();
 // 6.99
@@ -188,3 +188,26 @@ the adjustment in the database:
 ```php
 $cart->adjustments()->create(new SimpleShippingFee(5, 49));
 ```
+
+### Deducting Embedded Taxes
+
+The `EmbeddedTaxDeduction` adjuster removes the tax from a price that already contains it. A typical example is selling to a
+customer outside your country without VAT, when your prices include the domestic VAT:
+
+```php
+use Vanilo\Adjustments\Adjusters\EmbeddedTaxDeduction;
+
+$order = Order::create(['items_total' => 119]);
+
+$order->adjustments()->create(new EmbeddedTaxDeduction(19)); // The tax rate in percent
+
+$order->adjustments()->total();
+// -19
+$order->total();
+// 100
+```
+
+The base of the calculation is the adjusted total, so discounts that were applied earlier are taken into account.
+
+> The `SimpleTaxDeduction` adjuster is deprecated, use `EmbeddedTaxDeduction` instead. To deduct taxes automatically, based on
+> tax rates, see [Deducting Taxes From Gross Prices](taxes.md#deducting-taxes-from-gross-prices).
