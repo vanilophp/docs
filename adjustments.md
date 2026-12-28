@@ -209,5 +209,7 @@ $order->total();
 
 The base of the calculation is the adjusted total, so discounts that were applied earlier are taken into account.
 
-> The `SimpleTaxDeduction` adjuster is deprecated, use `EmbeddedTaxDeduction` instead. To deduct taxes automatically, based on
-> tax rates, see [Deducting Taxes From Gross Prices](taxes.md#deducting-taxes-from-gross-prices).
+To deduct taxes automatically, based on tax rates, see
+[Deducting Taxes From Gross Prices](taxes.md#deducting-taxes-from-gross-prices).
+
+> The `SimpleTaxDeduction` adjuster is **deprecated as of v6.2**, use `EmbeddedTaxDeduction` instead.

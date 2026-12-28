@@ -210,7 +210,7 @@ return [
 | `true`            | 48.22                           | Gets charged |
 
 The option applies to all the built-in calculators that have a threshold. It makes no difference if the taxes are already
-included in your prices.
+included in your prices, not even when they [get deducted](taxes.md#deducting-taxes-from-gross-prices).
 
 > Shipping fee [adjustments](adjustments.md) store the setting they were created with. Carts pick up the changed option when
 > their shipping fee gets calculated the next time, but the adjustments of existing orders keep the original setting, even if

@@ -81,13 +81,42 @@ set the `vanilo.taxes.engine.use_shipping_address` config value to **true**.
 
 ### Custom Tax Engine
 
-To use your custom tax engine, create a class, that implements the `TaxRateResolver` interface, and register the engine:
+To use your custom tax engine, create a class, that implements the `TaxEngineDriver` interface. Its `resolveTaxRate()` method
+returns the [tax rate](#tax-rates) to apply, or null if there's none:
 
 ```php
-//AppServiceProvider.php
+namespace App\Taxes;
+
+use Vanilo\Contracts\Address;
+use Vanilo\Contracts\Billpayer;
+use Vanilo\Taxes\Contracts\Taxable;
+use Vanilo\Taxes\Contracts\TaxEngineDriver;
+use Vanilo\Taxes\Contracts\TaxRate;
+
+class CanadianTaxEngine implements TaxEngineDriver
+{
+    public static function getName(): string
+    {
+        return 'Canadian Sales Tax';
+    }
+
+    public function resolveTaxRate(Taxable $taxable, ?Billpayer $billpayer = null, ?Address $shippingAddress = null): ?TaxRate
+    {
+        // Find and return the tax rate based on the arguments
+    }
+}
+```
+
+Register the engine in your application's service provider:
+
+```php
+// app/Providers/AppServiceProvider.php
+use App\Taxes\CanadianTaxEngine;
+use Vanilo\Taxes\Facades\TaxEngine;
+
 public function boot()
 {
-    TaxCalculators::register('canada', CanadianSalesTaxCalculator::class);
+    TaxEngine::extend('canada', CanadianTaxEngine::class);
 }
 ```
 
@@ -142,96 +171,65 @@ Therefore, each calculator has to define its own configuration schema.
 
 The following calculators are shipped with Vanilo:
 
-| ID          | Description                                                                | Configuration               |
-|:------------|:---------------------------------------------------------------------------|:----------------------------|
-| `none`      | Doesn't calculate any tax                                                  | -                           |
-| `default`   | Calculates the tax based on the rate. The tax can be included in the price | `rate`, `title`, `included` |
-| `deductive` | **Deprecated**, will be removed in Vanilo 7                                | `rate`, `title`, `included` |
+| ID                       | Description                                                                | Configuration               |
+|:-------------------------|:---------------------------------------------------------------------------|:----------------------------|
+| `none`                   | Doesn't calculate any tax                                                  | -                           |
+| `default`                | Calculates the tax based on the rate. The tax can be included in the price | `rate`, `title`, `included` |
+| `embedded_tax_deduction` | Deducts the tax that the price contains                                    | `rate`, `title`             |
+| `deductive`              | Deprecated, use `embedded_tax_deduction` instead                           | `rate`, `title`, `included` |
+
+> The `deductive` calculator is **deprecated as of v6.2**, and will be removed in Vanilo 7.
+> See [how to replace it](#replacing-the-deductive-calculator).
+
+To use your own calculator, implement the `Vanilo\Taxes\Contracts\TaxCalculator` interface, and register the class in your
+application's service provider:
+
+```php
+use Vanilo\Taxes\TaxCalculators;
+
+TaxCalculators::add('canadian_sales_tax', CanadianSalesTaxCalculator::class);
+```
 
 ### Deducting Taxes From Gross Prices
 
-If your prices include the tax, but a given sale is tax-free (e.g. exports or intra-community B2B sales), then the tax needs to
-be deducted from the price. Use the [`EmbeddedTaxDeduction`](adjustments.md#deducting-embedded-taxes) adjuster for this purpose.
+If your prices include the tax, but some of your sales are tax-free, then the tax needs to be deducted from the price.
 
-There is no built-in calculator for this adjuster, therefore you need to create one in your application:
+As an example, a German shop sells a product for 119, which includes 19% VAT. Customers in Germany pay 119, but if the product
+gets exported to Switzerland, then no German VAT applies, and the customer pays 100.
 
-```php
-namespace App\Taxes;
-
-use Nette\Schema\Expect;
-use Nette\Schema\Schema;
-use Vanilo\Adjustments\Adjusters\EmbeddedTaxDeduction;
-use Vanilo\Adjustments\Contracts\Adjustable;
-use Vanilo\Contracts\DetailedAmount;
-use Vanilo\Support\Dto\DetailedAmount as DetailedAmountDto;
-use Vanilo\Taxes\Contracts\TaxCalculator;
-
-class EmbeddedTaxDeductionCalculator implements TaxCalculator
-{
-    public static function getName(): string
-    {
-        return __('Embedded tax deduction');
-    }
-
-    public function getAdjuster(?array $configuration = null): EmbeddedTaxDeduction
-    {
-        $rate = floatval($configuration['rate'] ?? 0);
-        $adjuster = new EmbeddedTaxDeduction($rate);
-        $adjuster->setTitle($configuration['title'] ?? "Tax deduction $rate%");
-
-        return $adjuster;
-    }
-
-    public function calculate(Adjustable $subject, ?array $configuration = null): DetailedAmount
-    {
-        $adjuster = $this->getAdjuster($configuration);
-
-        return DetailedAmountDto::fromArray([[
-            'title' => $adjuster->getTitle(),
-            'amount' => $adjuster->createAdjustment($subject)->getAmount(),
-        ]]);
-    }
-
-    public function getSchema(): Schema
-    {
-        return Expect::structure([
-            'rate' => Expect::float()->required(),
-            'title' => Expect::string()->nullable(),
-        ]);
-    }
-
-    public function getSchemaSample(?array $mergeWith = null): array
-    {
-        return ['rate' => 19, 'title' => 'Tax deduction'];
-    }
-}
-```
-
-Register the calculator in your application's service provider:
+To achieve this, create a tax rate for the [zone](zones.md) of the export countries, and use the `embedded_tax_deduction`
+calculator:
 
 ```php
-use App\Taxes\EmbeddedTaxDeductionCalculator;
-use Vanilo\Taxes\TaxCalculators;
+use Vanilo\Taxes\Models\TaxRate;
 
-public function boot()
-{
-    TaxCalculators::add('embedded_tax_deduction', EmbeddedTaxDeductionCalculator::class);
-}
+TaxRate::create([
+    'name' => 'Export',
+    'rate' => 0,
+    'tax_category_id' => $standardRate->id,
+    'zone_id' => $nonEuCountries->id,
+    'calculator' => 'embedded_tax_deduction',
+    'configuration' => ['rate' => 19, 'title' => 'German VAT deduction'],
+]);
 ```
-
-Then set `embedded_tax_deduction` as the calculator of the tax rates that belong to the zones with tax-free sales.
 
 > The `rate` in the configuration must be the rate that **your prices include**, and not the rate of the destination country.
 
-#### The Deprecated Deductive Calculator
+Exports depend on the destination of the goods, therefore set the simple tax driver to
+[use the shipping address](#the-simple-tax-driver).
 
-The `deductive` calculator and its underlying `SimpleTaxDeduction` adjuster are deprecated, because they don't deduct the
-correct amount from gross prices. With a gross price of 119 and a 19% rate, the results are:
+The calculator uses the [`EmbeddedTaxDeduction`](adjustments.md#deducting-embedded-taxes) adjuster.
 
-| Adjuster                           | Adjustment | Total  |
-|:-----------------------------------|:-----------|:-------|
-| `EmbeddedTaxDeduction`             | -19        | 100    |
-| `SimpleTaxDeduction`               | -22.61     | 96.39  |
-| `SimpleTaxDeduction` as _included_ | -19        | 119    |
+#### Replacing The Deductive Calculator
 
-If any of your tax rates use the `deductive` calculator, replace it with a calculator like the one above.
+The `deductive` calculator doesn't deduct the correct amount from gross prices. With a price of 119 and a rate of 19%, the
+results are:
+
+| Calculator                          | Adjustment | Total |
+|:------------------------------------|:-----------|:------|
+| `embedded_tax_deduction`            | -19        | 100   |
+| `deductive`                         | -22.61     | 96.39 |
+| `deductive` with `included` enabled | -19        | 119   |
+
+If any of your tax rates use the `deductive` calculator, change them to `embedded_tax_deduction`, and remove `included` from
+their configuration. The tax amounts will change, as shown above.
