@@ -237,6 +237,19 @@ class MyOrderStatus extends OrderStatus
 In case you don't pass `user_id` in the array, the currently
 authenticated user's id will automatically be inserted.
 
+#### Setting The Channel
+
+> The `channel_id` field is only available when using the entire Vanilo Framework.
+
+Pass the `channel_id` in the array to assign the order to a [channel](channels.md):
+
+```php
+$factory->createFromDataArray(['channel_id' => $channel->id], $items);
+```
+
+The `createFromDataArray()` method doesn't use the [current channel](channels.md#the-current-channel) automatically.
+Orders [created from the checkout](checkout.md#create-order-from-checkout) get the channel of the cart.
+
 ### Setting Order Items
 
 The `$items` parameter expects an array of items. Each item in the array

@@ -417,13 +417,48 @@ It is possible to keep the cart for users after logout and restore it after succ
 If the `preserve_for_user` feature is enabled, a previously saved cart will be restored if a user
 logs back in.
 
-But what happens when a user already has a new cart with items? By default, the cart gets replaced
-by the previously saved one.
+But what happens when a user already has a new cart with items? By default, the new cart is kept,
+and the previously saved one doesn't get restored.
 
 If you set the `vanilo.cart.merge_duplicates` config option to true, then the previously saved
 cart's items will be added to the current cart, preserving the user's new cart as well.
 
 > This option is disabled by default.
+
+##### Carts And Channels
+
+> This section applies to the entire Vanilo Framework only. The standalone Cart module is not aware of channels.
+
+Prices, taxes and the available products can be different in each [channel](channels.md), therefore carts are never restored
+or merged across channels:
+
+| [Current channel](channels.md#the-current-channel) | New carts                        | Carts that can be restored or merged on login  |
+|:---------------------------------------------------|:---------------------------------|:-----------------------------------------------|
+| Exists                                             | Get assigned to the channel      | The user's carts from the current channel      |
+| Doesn't exist                                      | Aren't assigned to any channel   | The user's carts that don't have a channel     |
+
+The user's carts in the other channels remain intact.
+
+The channel of a cart is available via its `channel_id` field and the `channel` relation. You can also query carts by channel:
+
+```php
+use Vanilo\Foundation\Models\Cart;
+
+Cart::inChannel($channel)->get();
+
+// All the carts of a user, regardless of the channel:
+Cart::ofUser($user)->get();
+```
+
+If your application sets the `channel_id` of carts on its own, then make sure to set the current channel as well, otherwise
+those carts won't be restored.
+
+Carts that were created before your application started to set the current channel have no channel, thus they won't be
+restored within a channel. If you want to keep them, assign them to a channel:
+
+```php
+Cart::whereNull('channel_id')->update(['channel_id' => $channel->id]);
+```
 
 ### Totals
 
