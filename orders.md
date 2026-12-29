@@ -241,14 +241,24 @@ authenticated user's id will automatically be inserted.
 
 > The `channel_id` field is only available when using the entire Vanilo Framework.
 
-Pass the `channel_id` in the array to assign the order to a [channel](channels.md):
+In case you don't pass `channel_id` in the array, the order will be assigned to the
+[current channel](channels.md#the-current-channel) (if there is any).
+
+Pass the `channel_id` to assign the order to a specific [channel](channels.md), or pass `null` to create an order without a channel:
 
 ```php
+// Uses the current channel
+$factory->createFromDataArray([], $items);
+
+// Uses the given channel, regardless of the current one
 $factory->createFromDataArray(['channel_id' => $channel->id], $items);
+
+// The order won't have a channel, even if there is a current one
+$factory->createFromDataArray(['channel_id' => null], $items);
 ```
 
-The `createFromDataArray()` method doesn't use the [current channel](channels.md#the-current-channel) automatically.
 Orders [created from the checkout](checkout.md#create-order-from-checkout) get the channel of the cart.
+The current channel is only used if the cart has no channel.
 
 ### Setting Order Items
 

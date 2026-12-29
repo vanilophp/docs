@@ -50,7 +50,8 @@ When using the entire Vanilo Framework, the current channel has an effect on the
 
 - New carts get assigned to the current channel;
 - Users only get back [their previous carts](cart.md#carts-and-channels) from the current channel when they log in;
-- Orders [created from the checkout](checkout.md#create-order-from-checkout) get the channel of the cart.
+- Orders [created from the checkout](checkout.md#create-order-from-checkout) get the channel of the cart, or the current channel if the cart has none;
+- Orders [created from a data array](orders.md#setting-the-channel) get the current channel, unless you pass a `channel_id`.
 
 ### Setting The Current Channel
 

@@ -136,6 +136,7 @@ class CheckoutController extends Controller
 ```
 
 If the cart belongs to a [channel](channels.md), then the order will be assigned to the same channel.
+Otherwise, the order gets the [current channel](channels.md#the-current-channel) (if there is any).
 
 ## Custom Checkout Attributes
 
