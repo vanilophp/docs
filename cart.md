@@ -174,7 +174,7 @@ First, you need to add your custom fields to `cart_items` (preferably using migr
 ```php
 // The Migration:
 Schema::table('cart_items', function (Blueprint $table) {
-    $table->integer('weight')->nullable();
+    $table->decimal('weight', 15, 4)->nullable();
 });
 ```
 
@@ -216,6 +216,10 @@ $item = Cart::addItem($product);
 echo $item->weight;
 // 9
 ```
+
+> Cart items have no weight of their own by default. If your application adds a custom `weight` attribute to them, as in the example
+> above, then the [weight based shipping fee](shipping.md#weight-based-shipping-fee) and `Checkout::weight()` use it instead of the
+> weight of the product. It is the weight of a single piece.
 
 ### Retrieving The Item's Associated Product
 

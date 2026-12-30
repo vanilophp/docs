@@ -148,10 +148,32 @@ The following calculators are shipped with Vanilo:
 | `payment_dependent_fee`     | Payment dependent shipping fee | `prices` (keyed by payment method), `free_threshold`, `title`         |
 | `weight_based_fee`          | Weight based shipping fee      | `ranges` (list of `min`, `max`, `price`), `title`                     |
 
-Example configuration of a weight based shipping fee:
+To get the shipping fee for a given subject (eg. a cart or an order), call the `estimate()` method:
 
 ```php
-ShippingMethod::create([
+$fee = $shippingMethod->estimate($cart);
+
+$fee->amount()->getValue();
+// 6.99
+$fee->isEstimate();
+// false
+```
+
+The `isEstimate()` method returns true if the calculator can not guarantee that the fee is final,
+eg. because the subject wasn't passed.
+
+Each calculator defines its configuration schema, which can be obtained via
+`$shippingMethod->getConfigurationSchema()`. The admin panel uses it to show a sample next to the configuration field,
+but it only checks whether the configuration is a valid JSON.
+
+#### Weight Based Shipping Fee
+
+> The `weight_based_fee` calculator is available as of v6.2.
+
+The `weight_based_fee` calculator charges the price of the range that the total weight of the items belongs to:
+
+```php
+$dhlGermany = ShippingMethod::create([
     'name' => 'DHL Germany',
     'calculator' => 'weight_based_fee',
     'configuration' => [
@@ -164,25 +186,37 @@ ShippingMethod::create([
         ],
     ],
 ]);
-```
 
-To get the shipping fee for a given subject (eg. a cart or an order), call the `estimate()` method:
-
-```php
-$fee = $shippingMethod->estimate($cart);
-
-$fee->amount()->getValue();
+// If the items in the cart weigh 1.5 in total:
+$dhlGermany->estimate($cart)->amount()->getValue();
 // 6.99
-$fee->isEstimate();
-// false
 ```
 
-The `isEstimate()` method returns true if the calculator could not determine the final fee,
-eg. because the subject wasn't passed, or it wasn't a `Shippable`.
+**The ranges:**
 
-Each calculator defines its configuration schema, which can be obtained via
-`$shippingMethod->getConfigurationSchema()`. This is used to validate the configuration and to
-render the configuration form in the admin panel.
+- The upper limit is part of the range: with the example above, the fee is 4.99 for a weight of exactly 1, and 6.99 for 1.01.
+- If there is a gap between two ranges, eg. 0-1 and 1.01-2, then the weights in the gap (eg. 1.005) belong to the heavier range.
+- If the `max` of the last range is `null` (or it's omitted), then the range has no upper limit.
+- The ranges must not overlap, `min` can't be negative, and `max` must be higher than `min`. An `InvalidShippingConfigurationException`
+  is thrown if the configuration is invalid, both when calculating the fee and when
+  [listing the available shipping methods](#shipping-method-availability).
+
+**The weight:**
+
+- It is the sum of the `weight` of the products multiplied by their quantity. The same value is returned by `Checkout::weight()`.
+- The ranges have to be in the same unit as the weight of the products. There is no conversion between units.
+- Products without a weight count as zero.
+- Products having a [shipping category](#shipping-categories) that is marked as not shippable are left out.
+- Cart items have no weight of their own by default. If your application adds a
+  [custom `weight` attribute](cart.md#setting-custom-item-attributes) to them, then it is used instead of the weight of the product.
+  It is the weight of a single piece.
+
+**Weights outside of the ranges:**
+
+If the cart is too heavy (or too light) for the ranges, then the shipping method is
+[not available](#shipping-method-availability) at the checkout. If it has already been selected, eg. because the customer added
+further products to the cart afterwards, then it remains selected, and the price of the closest range is charged. In this case,
+the `isEstimate()` method of the fee returns true.
 
 #### Free Shipping Thresholds And Taxes
 
@@ -255,8 +289,12 @@ class CheckoutController extends Controller
 }
 ```
 
-By default, the `AvailableShippingMethods` class checks the shipping method's availability based on the shipping
-cart item products' shipping category and the shipping address' zones.
+By default, the `AvailableShippingMethods` class checks the availability of the shipping methods based on:
+
+- the zones of the shipping address,
+- the shipping category of the products in the cart,
+- the weight of the cart (as of v6.2). It only affects the methods with a [weight based fee](#weight-based-shipping-fee): they are left out
+  if the weight is outside of their ranges.
 
 If you don't want any of the default checkers, you can instruct the class to skip them:
 
@@ -265,7 +303,8 @@ use Vanilo\Foundation\Shipping\Method\Eligibility\AvailableShippingMethods;
 
 AvailableShippingMethods::forCheckout($checkout)
     ->withoutZoneCheck()
-    ->withoutCategoryCheck() 
+    ->withoutCategoryCheck()
+    ->withoutWeightCheck()
     ->get();
 ```
 
@@ -277,16 +316,16 @@ use Vanilo\Foundation\Models\Channel;
 use Vanilo\Foundation\Shipping\Method\Eligibility\AvailableShippingMethods;
 use Vanilo\Foundation\Shipping\Method\Eligibility\ChannelChecker;
 
-$currentChannel = Channel::first(1);
+$currentChannel = Channel::find(1);
 
 AvailableShippingMethods::forCheckout($checkout)
     ->withoutZoneCheck()
-    ->addChecker(new ChannelChecker($currentChannel)) 
+    ->addCheck(new ChannelChecker($currentChannel))
     ->get();
 ```
 
 You can write your own checkers, by implementing the `Vanilo\Foundation\Shipping\Method\Eligibility\Checker` interface
-and adding it to the `AvailableShippingMethods` instance by calling the `addChecker()` method.
+and adding it to the `AvailableShippingMethods` instance by calling the `addCheck()` method.
 
 ### Shipping Method ETA
 
