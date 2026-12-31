@@ -168,6 +168,16 @@ the cost, and the minimum amount above which the shipping is free:
 $shippingFee = new SimpleShippingFee($shippingCost = 6.99, $freeWhenOrderValueIsMoreThan = 30);
 ```
 
+By default, the threshold is compared to the total including the taxes that were added on top of the prices. To compare it to the
+total without those taxes, pass `true` as the third parameter:
+
+```php
+$shippingFee = new SimpleShippingFee(6.99, 30, thresholdExcludesTaxes: true);
+```
+
+> The fee calculators of the shipping methods set this parameter based on the configuration, see
+> [Free Shipping Thresholds And Taxes](shipping.md#free-shipping-thresholds-and-taxes).
+
 ### Using an Adjuster to Create an Adjustment
 
 Once you have a configured adjuster instance, it can create an

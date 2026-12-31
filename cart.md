@@ -92,6 +92,26 @@ echo Cart::itemCount();
 // 3
 ```
 
+#### Negative Quantities
+
+The quantity of a cart item can't be negative. An `InvalidCartItemQuantityException` is thrown when attempting to save such an
+item:
+
+```php
+use Vanilo\Cart\Exceptions\InvalidCartItemQuantityException;
+
+Cart::addItem($product, 2);
+Cart::addItem($product, -1); // OK, the quantity is 1
+
+try {
+    Cart::addItem($product, -5);
+} catch (InvalidCartItemQuantityException $e) {
+    // The quantity would be -4. The cart item in the database remains unchanged
+}
+```
+
+A quantity of zero is allowed, and the item remains in the cart. To remove it, see [Removing Items](#removing-items).
+
 #### Configurable Items
 
 If your shop is selling customizable, configurable products you can pass the configuration in the third parameter:
@@ -426,8 +446,32 @@ and the previously saved one doesn't get restored.
 
 If you set the `vanilo.cart.merge_duplicates` config option to true, then the previously saved
 cart's items will be added to the current cart, preserving the user's new cart as well.
+Items with a quantity below 1 are skipped.
 
 > This option is disabled by default.
+
+##### Customizing Which Carts Can Be Restored
+
+The `restorableForUser` scope of the Cart model defines which carts can be restored or merged when the user logs in. By default,
+these are the user's active carts. If there are multiple ones, the most recently created cart is used.
+
+To change the conditions, override the scope in your application's Cart model:
+
+```php
+// app/Models/Cart.php
+class Cart extends \Vanilo\Foundation\Models\Cart
+{
+    public function scopeRestorableForUser($query, $user)
+    {
+        // Don't restore carts older than 30 days
+        return parent::scopeRestorableForUser($query, $user)
+            ->where('created_at', '>=', now()->subDays(30));
+    }
+}
+```
+
+> Calling the parent method retains the default conditions, including the separation of [carts by channel](#carts-and-channels).
+> Don't forget to [register your Cart model](#configurable-items).
 
 ##### Carts And Channels
 

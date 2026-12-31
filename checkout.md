@@ -42,6 +42,26 @@ return [
 ];
 ```
 
+### Weight And Length Units
+
+The units of the product weights and dimensions can be set in the configuration. The default values are `kg` and `cm`:
+
+```php
+// config/vanilo.php
+return [
+    'checkout' => [
+        'default' => [
+            'weight_unit' => 'kg',
+            'length_unit' => 'cm',
+        ]
+    ]
+];
+```
+
+The [Admin](admin-basics.md) displays these units next to the weight and dimension fields of the products.
+
+> The units are only labels: changing them **doesn't convert** the existing weights and dimensions.
+
 ## Checkout Forms
 
 > For a complete checkout form example refer to the [Vanilo Demo repository](https://github.com/vanilophp/demo/tree/master/resources/views/checkout)

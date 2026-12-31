@@ -149,3 +149,17 @@ always takes precedence over the master product's value.
 | Variant 2 | Edinburgh Raspberry Gin | Edinburgh Raspberry Gin 0.5L | Edinburgh Raspberry Gin 0.5L |
 | Variant 3 | Edinburgh Raspberry Gin | Edinburgh Raspberry Gin 0.7L | Edinburgh Raspberry Gin 0.7L |
 
+#### Editing Variants In The Admin
+
+The variant form of the [Admin](admin-basics.md) shows the inherited values as placeholders. If you leave any of these fields empty,
+the variant uses the value of the master product:
+
+- price and original price,
+- subtitle and short description,
+- weight, length, width and height.
+
+The state and the shipping category have a "Same as master" option for the same purpose, which is the default for new variants.
+
+> **Variants saved with Admin versions before 6.2**: the form used to save the inherited price, original price, short description,
+> subtitle, state and shipping category as the variant's own values. These variants don't follow the changes of the master product.
+> To restore the inheritance, clear the affected fields (or select "Same as master") and save the variant.

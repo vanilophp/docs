@@ -30,9 +30,9 @@ face unexpected breaking changes.
 
 ## Alternatives
 
-| Name                                         | Based on            | Version (Nov 2026) |
+| Name                                         | Based on            | Version (Dec 2026) |
 |:---------------------------------------------|:--------------------|:-------------------|
-| Vanilo                                       | Laravel 12-13       | 6.1                |
+| Vanilo                                       | Laravel 12-13       | 6.2                |
 | [Lunar](https://lunarphp.io) (ex GetCandy)   | Laravel 12-13       | 1.5 / 2.0-alpha                |
 | [Bagisto](https://bagisto.com/en/)           | Laravel 13          | 2.5                |
 | [Aimeos](https://aimeos.org/)                | Laravel 10-13       | 2026.10.5          |

@@ -2,6 +2,38 @@
 
 > For upcoming releases refer to the [Roadmap](roadmap.md).
 
+## 6.2.0
+##### 2026-12-31
+
+- Changed the minimum Laravel versions to v12.77 and v13.46, respectively
+- Added PHP 8.6 support
+- Added the `channel_id` field to carts (foundation) and the possibility to scope carts by channel (opt-in)
+- Added the `ChannelContext` interface and its default implementation to the Channel module, that tells which channel (if any) the application is operating in. It stores the channel id in Laravel's Context
+- Added the overridden `createFromDataArray()` method to Foundation's `OrderFactory` which taps into it and sets the order's channel id from the context if not explicitly passed in the data array
+- Added the `restorableForUser` scope to the Cart model, that defines which carts can be restored/merged when the user logs in
+- Added the `InvalidCartItemQuantityException` that gets thrown when attempting to save a cart item with a negative quantity
+- Changed the Foundation cart: new carts get assigned to the channel in the `ChannelContext` (if any), and only the user's carts from the same channel get restored/merged on login. If there is no current channel, then only the carts without a channel. Existing carts have no channel, thus they won't be restored/merged within a channel
+- Changed the Foundation `OrderFactory::createFromCheckout()` method to copy the channel of the cart to the order with fallback to the `ChannelContext` (if any)
+- Changed the merging of carts on login to skip the items with a quantity below 1
+- Added the possibility to pass the `is_published` field as an attribute to `Translation::createForModel()` and set it on the model, and not as the `fields.is_published`
+- Added the `EmbeddedTaxDeduction` adjuster with the aim of applying tax deductions to gross priced items
+- Added the `EmbeddedTaxDeductionCalculator` (`embedded_tax_deduction`) that deducts the tax contained in gross prices
+- Added the support for net-based thresholds to the `SimpleShippingFee` adjuster
+- Added the `ItemTaxes` helper class that sums the taxes that are added on top of the prices of the items of an adjustable
+- Added the `foundation.shipping_thresholds_exclude_taxes` config option (default: `false`). When enabled, the built-in shipping fee calculators compare the items total without the taxes
+- Added the `WeightBasedShippingFeeCalculator` (`weight_based_fee`) and the `WeightBasedShippingFee` adjuster. The fee is the price of the configured weight range that the weight of the cart/order belongs to
+- Added the `ShippingWeightChecker` to the `AvailableShippingMethods` class: shipping methods with a weight based fee aren't offered if none of their ranges cover the weight of the checkout. Can be turned off with `withoutWeightCheck()`
+- Added the `ShippingWeight` utility class (support) that tells the weight of a checkout, cart, order or product
+- Added the `vanilo.checkout.default.length_unit` config key which defaults to 'cm'
+- Deprecated the `SimpleTaxDeduction` adjuster due to its possibly incorrect calculations, and potential for confusion
+- Deprecated the `DeductiveTaxCalculator` in favor of the `EmbeddedTaxDeductionCalculator` - will be removed in Vanilo 7
+- Fixed the possibility of having cart items with negative quantities, which decreased the cart total
+- Fixed the possibility of generating duplicate order numbers with the `TimeHashGenerator` within the same PHP process
+- Fixed the `weight()` method of the checkout, which ignored the weight of the products and the item quantities
+- Fixed the inverted "at least one product has to match" shipping category condition in the `ShippingCategoryChecker`: methods were offered if no product matched, and weren't if two or more did
+- Fixed the missing Snapshot module from Foundation's box configuration
+- Fixed deprecation notices [#212](https://github.com/vanilophp/framework/pull/212); Thanks [Andréas Lundgren](https://github.com/adevade)
+
 ## 6.1.0
 ##### 2026-11-06
 
